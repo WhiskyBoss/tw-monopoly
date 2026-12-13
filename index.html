@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>台灣大富翁｜環島買地大作戰</title>
+<meta name="description" content="2-4 人同機對戰的台灣大富翁：環島 32 格、買地收租、蓋房子、機會命運卡，可加 AI 玩家。">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC","PingFang TC",sans-serif;background:#fef9ec;color:#292524;line-height:1.55}
+header{background:linear-gradient(135deg,#b91c1c,#ea580c 60%,#f59e0b);color:#fff;padding:24px 16px;text-align:center}
+header h1{margin:0;font-size:clamp(26px,6vw,40px)}header p{margin:4px 0 0;opacity:.95}
+.wrap{max-width:1100px;margin:auto;padding:14px}
+.card{background:#fff;border:1px solid #fde68a;border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(120,60,0,.07)}
+.btn{background:#b91c1c;color:#fff;border:0;border-radius:10px;padding:11px 18px;font-size:16px;cursor:pointer;margin:3px}
+.btn.alt{background:#ea580c}.btn.green{background:#15803d}.btn.ghost{background:#fff;color:#b91c1c;border:1.5px solid #b91c1c}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.slot{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin:8px 0}
+input,select{padding:10px;border:1.5px solid #fcd34d;border-radius:9px;font-size:16px;width:100%}
+.dot{width:26px;height:26px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 2px #d6d3d1}
+.board{display:grid;grid-template-columns:repeat(9,1fr);grid-template-rows:repeat(9,minmax(52px,auto));gap:3px;background:#fff7ed;border:3px solid #b91c1c;border-radius:14px;padding:5px}
+.sq{border:1px solid #e7e5e4;border-radius:7px;padding:3px;font-size:11px;position:relative;background:#fff;overflow:hidden;min-height:52px}
+.sq .nm{font-weight:800;font-size:12px;line-height:1.25}.sq .pr{color:#78716c}
+.sq .bar{height:7px;border-radius:3px;margin-bottom:2px}
+.sq.special{background:#fef3c7;text-align:center}.sq.go{background:#dcfce7}.sq.jail{background:#fee2e2}
+.tokens{position:absolute;bottom:2px;right:2px;display:flex;gap:1px}
+.tok{width:15px;height:15px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 3px #0008;display:inline-block}
+.center{grid-row:2/9;grid-column:2/9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:10px;background:linear-gradient(160deg,#fffbeb,#ffedd5);border-radius:12px}
+.dice{font-size:52px;letter-spacing:8px;line-height:1.1}
+@media(max-width:640px){.sq{font-size:9px;min-height:44px}.sq .nm{font-size:10px}.dice{font-size:36px}.board{grid-template-rows:repeat(9,minmax(44px,auto))}}
+.players{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.pcard{border:2px solid #e7e5e4;border-radius:12px;padding:10px;background:#fff}
+.pcard.turn{border-color:#b91c1c;box-shadow:0 0 0 3px #fecaca}.pcard.dead{opacity:.45}
+.log{max-height:180px;overflow:auto;background:#292524;color:#fef3c7;border-radius:10px;padding:10px 14px;font-size:14px}
+.log p{margin:3px 0}.modal{position:fixed;inset:0;background:rgba(30,10,0,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
+.modal.open{display:flex}.modal .box{background:#fff;border-radius:16px;max-width:600px;width:100%;padding:22px;max-height:88vh;overflow:auto}
+footer{max-width:1100px;margin:auto;padding:4px 16px 30px;color:#78716c;font-size:13px}
+.turnbar{font-size:18px;font-weight:800;color:#b91c1c}
+</style></head><body>
+<header><h1>🎲 台灣大富翁</h1><p>環島 32 格・買地收租・蓋房致富</p></header>
+<main class="wrap">
+<section class="card" id="setupCard">
+ <h2 style="margin-top:0">👥 玩家設定（2–4 人，同機輪流＋可加 AI）</h2>
+ <div id="slots"></div>
+ <label>遊戲回合上限
+  <select id="roundsSel"><option value="10">10 回合（快速）</option><option value="20" selected>20 回合（標準）</option><option value="999">不限（戰到最後一人）</option></select></label>
+ <p><button class="btn" id="startBtn">🚀 開始遊戲</button>
+ <button class="btn ghost" id="rulesBtn">📜 遊戲規則</button>
+ <button class="btn ghost" id="muteBtn" aria-pressed="false">🔊 音效開</button></p>
+ <p id="bestText" style="color:#92400e"></p>
+</section>
+
+<section id="gameArea" hidden>
+ <div class="card"><div class="turnbar" id="turnBar"></div><div class="players" id="players"></div></div>
+ <div class="board" id="board"></div>
+ <div class="card"><h3 style="margin-top:0">📋 遊戲紀錄</h3><div class="log" id="log"></div>
+ <p><button class="btn ghost" id="rulesBtn2">📜 規則</button><button class="btn ghost" id="restartBtn">↩️ 重新設定玩家</button></p></div>
+</section>
+</main>
+<footer><p><strong>免責聲明：</strong>本站為非營利娛樂用途，遊戲中的地價、租金與金額皆為虛構的遊戲設計，不代表任何真實房地產價格或投資資訊；本遊戲與 Hasbro「Monopoly 大富翁」無關，為原創的台灣主題桌遊式網頁遊戲。請勿以遊戲內容作為財務決策依據。</p></footer>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true"><div class="box" id="modalBox"></div></div>
+
+<script>
+"use strict";
+// type: go|city|chance|fate|tax|jail|gojail|rest
+const BOARD=[
+["起點 GO","go"],["基隆","city",1200,"北部"],["機會","chance"],["淡水","city",1400,"北部"],
+["所得稅","tax",1000],["桃園","city",1600,"北部"],["新竹","city",1800,"竹苗"],["命運","fate"],
+["苗栗","city",1800,"竹苗"],["監獄／探監","jail"],["臺中","city",2400,"中部"],["彰化","city",2000,"中部"],
+["機會","chance"],["鹿港","city",2200,"中部"],["南投","city",2000,"中部"],["日月潭","city",2600,"景點"],
+["免費停車","rest"],["嘉義","city",2200,"南部"],["臺南","city",2800,"南部"],["命運","fate"],
+["安平","city",2600,"南部"],["高雄","city",3200,"高屏"],["機會","chance"],["屏東","city",2400,"高屏"],
+["入獄！","gojail"],["墾丁","city",3000,"景點"],["花蓮","city",2800,"東部"],["命運","fate"],
+["臺東","city",2600,"東部"],["財產稅","tax",1500],["宜蘭","city",2400,"東北"],["澎湖","city",3000,"景點"]
+].map((s,i)=>({idx:i,name:s[0],type:s[1],price:s[2]||0,group:s[3]||"",owner:null,level:0}));
+const GROUP_COLORS={"北部":"#2563eb","竹苗":"#0891b2","中部":"#16a34a","南部":"#ca8a04","高屏":"#dc2626","景點":"#9333ea","東部":"#db2777","東北":"#65a30d"};
+const COLORS=["#dc2626","#2563eb","#16a34a","#9333ea"];
+const EMOJI=["🔴","🔵","🟢","🟣"];
+const START_MONEY=15000,SALARY=2000,JAIL_FINE=1000,MAX_LEVEL=3;
+const RENT_MULT=[1,2,4,7];
+const CHANCE=[
+ {text:"夜市擺攤大賺，獲得 $1,500",money:1500},{text:"中統一發票！獲得 $1,000",money:1000},
+ {text:"機車拋錨維修，支付 $800",money:-800},{text:"搭高鐵環島，前進 3 格",move:3},
+ {text:"走錯路，後退 2 格",move:-2},{text:"請大家喝珍奶，每位玩家付你 $300",collect:300},
+ {text:"股票小賺，獲得 $2,000",money:2000},{text:"超速罰單，支付 $1,200",money:-1200}];
+const FATE=[
+ {text:"颱風淹水修繕，支付 $1,000",money:-1000},{text:"阿嬤給紅包，獲得 $1,200",money:1200},
+ {text:"被檢舉違停，前往監獄",jail:true},{text:"參加廟會抽獎，獲得 $800",money:800},
+ {text:"請客吃辦桌，付每位玩家 $300",payEach:300},{text:"搭火車直達起點，領薪水",goto:0},
+ {text:"健保費繳納，支付 $600",money:-600},{text:"夜市刮刮樂中獎，獲得 $2,500",money:2500}];
+const $=id=>document.getElementById(id);
+const state={phase:"setup",players:[],board:BOARD,current:0,round:1,maxRounds:20,rolled:false,doubles:false,
+ dice:[1,1],pendingBuy:null,pendingUpgrade:null,log:[],winner:null,muted:false,aiAuto:false,chanceIdx:0,fateIdx:0};
+let rng=Math.random;
+const BEST_KEY="tw-monopoly-best-v1";
+let audioCtx=null;
+function beep(f){if(state.muted)return;try{audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();const o=audioCtx.createOscillator(),g=audioCtx.createGain();o.frequency.value=f||660;o.connect(g);g.connect(audioCtx.destination);g.gain.setValueAtTime(.1,audioCtx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audioCtx.currentTime+.2);o.start();o.stop(audioCtx.currentTime+.2);}catch(e){}}
+function log(msg){state.log.push(msg);if(state.log.length>200)state.log.shift();renderLog();}
+function cur(){return state.players[state.current];}
+function alive(){return state.players.filter(p=>!p.bankrupt);}
+function netWorth(p){return p.money+state.board.filter(s=>s.owner===p.id).reduce((a,s)=>a+s.price+Math.floor(s.price*.5)*s.level,0);}
+function baseRent(sq){return Math.round(sq.price*.1/10)*10;}
+function ownsGroup(pid,group){const g=state.board.filter(s=>s.group===group);return g.length>0&&g.every(s=>s.owner===pid);}
+function rentFor(sq){let r=baseRent(sq)*RENT_MULT[sq.level];if(sq.level===0&&ownsGroup(sq.owner,sq.group))r*=2;return r;}
+function upgradeCost(sq){return Math.floor(sq.price*.5);}
+function setupGame(configs,opts){opts=opts||{};
+ state.board=BOARD.map(s=>({...s,owner:null,level:0}));
+ state.players=configs.map((c,i)=>({id:i,name:c.name||("玩家"+(i+1)),color:c.color||COLORS[i],isAI:!!c.isAI,
+  money:START_MONEY,pos:0,jail:0,bankrupt:false}));
+ state.current=0;state.round=1;state.maxRounds=opts.maxRounds||20;state.phase="playing";
+ state.rolled=false;state.doubles=false;state.pendingBuy=null;state.pendingUpgrade=null;state.winner=null;
+ state.log=[];state.chanceIdx=0;state.fateIdx=0;if(opts.rng)rng=opts.rng;
+ log(`🎮 遊戲開始！${state.players.map(p=>p.name).join("、")}，每人 $${START_MONEY.toLocaleString()}。`);
+ render();scheduleAI();return state;}
+function checkBankrupt(p){if(p.bankrupt||p.money>=0)return false;
+ p.bankrupt=true;state.board.forEach(s=>{if(s.owner===p.id){s.owner=null;s.level=0;}});
+ log(`💀 ${p.name} 破產出局！地產全部釋出。`);beep(180);
+ if(alive().length===1)endGame(alive()[0],"last");return true;}
+function endGame(winner,reason){if(state.phase==="ended")return;state.phase="ended";state.winner=winner;
+ log(`🏆 ${winner.name} 獲勝！（${reason==="last"?"最後存活者":"回合結束最富有"}，淨資產 $${netWorth(winner).toLocaleString()}）`);
+ const best=+localStorage.getItem(BEST_KEY)||0;
+ if(netWorth(winner)>best)localStorage.setItem(BEST_KEY,JSON.stringify({name:winner.name,worth:netWorth(winner)}));
+ renderBest();beep(880);render();}
+function pay(p,amount,to){p.money-=amount;if(to)to.money+=amount;checkBankrupt(p);}
+function drawCard(p,kind){const deck=kind==="chance"?CHANCE:FATE;
+ const card=deck[(kind==="chance"?state.chanceIdx++:state.fateIdx++)%deck.length];
+ log(`${kind==="chance"?"🃏 機會":"🔮 命運"}：${p.name} — ${card.text}`);beep(520);
+ if(card.money){if(card.money>0)p.money+=card.money;else pay(p,-card.money);}
+ if(card.collect)alive().filter(x=>x!==p).forEach(x=>pay(x,card.collect,p));
+ if(card.payEach)alive().filter(x=>x!==p).forEach(x=>pay(p,card.payEach,x));
+ if(card.jail){p.pos=9;p.jail=1;}
+ if(card.goto!==undefined){p.pos=card.goto;p.money+=SALARY;log(`💰 ${p.name} 經過起點領薪水 $${SALARY}。`);}
+ if(card.move!==undefined&&!p.bankrupt)movePlayer(p,card.move,true);
+ return card;}
+function movePlayer(p,steps,fromCard){const old=p.pos;p.pos=((p.pos+steps)%32+32)%32;
+ if(steps>0&&p.pos<old){p.money+=SALARY;log(`💰 ${p.name} 經過起點，領薪水 $${SALARY.toLocaleString()}。`);}
+ log(`🚶 ${p.name} 移動到「${state.board[p.pos].name}」。`);
+ resolveSquare(p);return p.pos;}
+function resolveSquare(p){const sq=state.board[p.pos];state.pendingBuy=null;state.pendingUpgrade=null;
+ if(p.bankrupt||state.phase!=="playing")return sq;
+ if(sq.type==="city"){
+  if(sq.owner===null){if(p.money>=sq.price)state.pendingBuy=sq.idx;else log(`😢 ${p.name} 買不起 ${sq.name}（$${sq.price.toLocaleString()}）。`);}
+  else if(sq.owner===p.id){if(sq.level<MAX_LEVEL&&p.money>=upgradeCost(sq))state.pendingUpgrade=sq.idx;
+   else log(`🏠 ${p.name} 回到自己的 ${sq.name}（${sq.level} 級）。`);}
+  else{const owner=state.players[sq.owner];const rent=rentFor(sq);
+   log(`💸 ${p.name} 付給 ${owner.name} ${sq.name} 租金 $${rent.toLocaleString()}。`);pay(p,rent,owner);beep(300);}}
+ else if(sq.type==="chance")drawCard(p,"chance");
+ else if(sq.type==="fate")drawCard(p,"fate");
+ else if(sq.type==="tax"){log(`🧾 ${p.name} 繳納${sq.name} $${sq.price.toLocaleString()}。`);pay(p,sq.price);}
+ else if(sq.type==="gojail"){p.pos=9;p.jail=1;log(`🚔 ${p.name} 被送進監獄，下一回合須擲出雙數或付 $${JAIL_FINE} 保釋。`);}
+ else if(sq.type==="rest"){p.money+=500;log(`🅿️ ${p.name} 免費停車休息，獲得紅包 $500。`);}
+ else if(sq.type==="jail")log(`👀 ${p.name} 探監中（無事發生）。`);
+ else if(sq.type==="go")log(`🏁 ${p.name} 停在起點。`);
+ render();return sq;}
+function rollDice(forced){if(state.phase!=="playing"||state.rolled)return null;const p=cur();
+ const d=forced||[1+Math.floor(rng()*6),1+Math.floor(rng()*6)];state.dice=d;state.rolled=true;
+ state.doubles=d[0]===d[1];log(`🎲 ${p.name} 擲出 ${d[0]} + ${d[1]} = ${d[0]+d[1]}${state.doubles?"（雙數！可再擲一次）":""}`);beep(440);
+ if(p.jail>0){if(state.doubles){p.jail=0;state.doubles=false;log(`🔓 ${p.name} 擲出雙數出獄！`);movePlayer(p,d[0]+d[1]);}
+  else{p.jail--;log(`🔒 ${p.name} 沒擲出雙數，繼續服刑（剩 ${p.jail} 回合）。`);render();}}
+ else movePlayer(p,d[0]+d[1]);
+ render();return d;}
+function payFine(){const p=cur();if(state.phase!=="playing"||p.jail<=0||state.rolled)return false;
+ pay(p,JAIL_FINE);p.jail=0;log(`💵 ${p.name} 付保釋金 $${JAIL_FINE} 出獄。`);render();return true;}
+function buyProperty(){if(state.pendingBuy===null)return false;const p=cur(),sq=state.board[state.pendingBuy];
+ if(sq.owner!==null||p.money<sq.price)return false;p.money-=sq.price;sq.owner=p.id;state.pendingBuy=null;
+ log(`🏡 ${p.name} 以 $${sq.price.toLocaleString()} 買下 ${sq.name}！`);beep(760);render();return true;}
+function declineBuy(){if(state.pendingBuy===null)return false;log(`🙅 ${cur().name} 放棄購買 ${state.board[state.pendingBuy].name}。`);
+ state.pendingBuy=null;render();return true;}
+function upgradeProperty(){if(state.pendingUpgrade===null)return false;const p=cur(),sq=state.board[state.pendingUpgrade];
+ const cost=upgradeCost(sq);if(sq.owner!==p.id||sq.level>=MAX_LEVEL||p.money<cost)return false;
+ p.money-=cost;sq.level++;state.pendingUpgrade=null;
+ log(`🏗️ ${p.name} 將 ${sq.name} 升級到 ${sq.level} 級，租金 $${rentFor(sq).toLocaleString()}。`);beep(820);render();return true;}
+function declineUpgrade(){if(state.pendingUpgrade===null)return false;state.pendingUpgrade=null;render();return true;}
+function endTurn(){if(state.phase!=="playing")return false;
+ state.pendingBuy=null;state.pendingUpgrade=null;const p=cur();
+ if(state.doubles&&!p.bankrupt&&p.jail===0){state.rolled=false;state.doubles=false;
+  log(`✨ ${p.name} 擲出雙數，再擲一次！`);render();scheduleAI();return true;}
+ state.rolled=false;state.doubles=false;
+ let next=state.current,guard=0;
+ do{next=(next+1)%state.players.length;guard++;}while(state.players[next].bankrupt&&guard<10);
+ if(next<=state.current){state.round++;
+  if(state.round>state.maxRounds){const w=alive().slice().sort((a,b)=>netWorth(b)-netWorth(a))[0];
+   endGame(w,"rounds");return true;}
+  log(`—— 第 ${state.round} 回合 ——`);}
+ state.current=next;render();scheduleAI();return true;}
+function aiTakeTurn(){const p=cur();if(state.phase!=="playing"||!p.isAI)return false;
+ if(p.jail>0&&p.money>4000)payFine();
+ rollDice();
+ if(state.pendingBuy!==null){const sq=state.board[state.pendingBuy];
+  if(p.money>sq.price+800)buyProperty();else declineBuy();}
+ if(state.pendingUpgrade!==null){const sq=state.board[state.pendingUpgrade];
+  if(p.money>upgradeCost(sq)+2000)upgradeProperty();else declineUpgrade();}
+ if(state.phase==="playing")endTurn();return true;}
+function scheduleAI(){if(!state.aiAuto||state.phase!=="playing")return;
+ if(cur()&&cur().isAI)setTimeout(()=>{aiTakeTurn();},900);}
+// UI
+function posStyle(i){let r,c;if(i<9){r=1;c=i+1;}else if(i<17){r=i-7;c=9;}else if(i<25){r=9;c=25-i;}else{r=33-i;c=1;}
+ return `grid-row:${r};grid-column:${c}`;}
+function renderLog(){const el=$("log");if(el){el.innerHTML=state.log.slice(-60).map(m=>`<p>${m}</p>`).join("");el.scrollTop=el.scrollHeight;}}
+function renderBest(){let t="";try{const b=JSON.parse(localStorage.getItem(BEST_KEY));if(b)t=`🏅 歷史最佳：${b.name} 淨資產 $${b.worth.toLocaleString()}`;}catch(e){}
+ $("bestText").textContent=t;}
+function render(){if(state.phase==="setup")return;$("setupCard").hidden=true;$("gameArea").hidden=false;
+ const p=cur();
+ $("turnBar").textContent=state.phase==="ended"?`🏆 ${state.winner.name} 獲勝！`:
+  `第 ${state.round} 回合｜輪到 ${EMOJI[p.id]} ${p.name}${p.isAI?"（AI）":""}${p.jail>0?" 🔒服刑中":""}`;
+ $("players").innerHTML=state.players.map(pl=>`<div class="pcard ${pl===p&&state.phase==="playing"?"turn":""} ${pl.bankrupt?"dead":""}">
+  <strong><span class="tok" style="background:${pl.color}"></span> ${pl.name}${pl.isAI?" 🤖":""}</strong>${pl.bankrupt?" 💀破產":""}<br>
+  💰 $${pl.money.toLocaleString()}｜淨資產 $${netWorth(pl).toLocaleString()}<br>
+  🏠 ${state.board.filter(s=>s.owner===pl.id).map(s=>s.name+(s.level?"★".repeat(s.level):"")).join("、")||"無地產"}</div>`).join("");
+ const sqHtml=state.board.map(sq=>{const toks=state.players.filter(pl=>pl.pos===sq.idx&&!pl.bankrupt)
+   .map(pl=>`<span class="tok" style="background:${pl.color}" title="${pl.name}"></span>`).join("");
+  const icon={go:"🏁",chance:"🃏",fate:"🔮",tax:"🧾",jail:"🔒",gojail:"🚔",rest:"🅿️"}[sq.type]||"";
+  return `<div class="sq ${sq.type!=="city"?"special":""} ${sq.type}" style="${posStyle(sq.idx)}">
+   ${sq.type==="city"?`<div class="bar" style="background:${sq.owner!==null?state.players[sq.owner].color:GROUP_COLORS[sq.group]}"></div>`:""}
+   <div class="nm">${icon}${sq.name}</div>
+   ${sq.type==="city"?`<div class="pr">$${sq.price.toLocaleString()}${sq.level?" "+"★".repeat(sq.level):""}</div>`:""}
+   ${sq.type==="tax"?`<div class="pr">$${sq.price.toLocaleString()}</div>`:""}
+   <div class="tokens">${toks}</div></div>`;}).join("");
+ const humanTurn=state.phase==="playing"&&!p.isAI;
+ let actions="";
+ if(state.phase==="ended")actions=`<h2>🏆 ${state.winner.name} 獲勝！</h2><p>淨資產 $${netWorth(state.winner).toLocaleString()}</p>`;
+ else if(p.isAI)actions=`<p>🤖 AI ${p.name} 行動中…</p>`;
+ else if(!state.rolled)actions=`${p.jail>0?`<button class="btn alt" id="fineBtn">💵 付 $${JAIL_FINE} 保釋</button>`:""}
+   <button class="btn" id="rollBtn">🎲 擲骰子</button>`;
+ else{actions="";
+  if(state.pendingBuy!==null){const sq=state.board[state.pendingBuy];
+   actions+=`<p>🏡 ${sq.name} 售價 $${sq.price.toLocaleString()}（租金 $${rentFor({...sq,owner:p.id}).toLocaleString()}），要買嗎？</p>
+   <button class="btn green" id="buyBtn">買下</button><button class="btn ghost" id="declineBtn">不買</button>`;}
+  if(state.pendingUpgrade!==null){const sq=state.board[state.pendingUpgrade];
+   actions+=`<p>🏗️ ${sq.name} 目前 ${sq.level} 級，花 $${upgradeCost(sq).toLocaleString()} 升級？租金將變 $${baseRent(sq)*RENT_MULT[sq.level+1]}</p>
+   <button class="btn green" id="upBtn">升級</button><button class="btn ghost" id="noUpBtn">先不要</button>`;}
+  actions+=`<p><button class="btn" id="endBtn">結束回合 ➡️</button></p>`;}
+ $("board").innerHTML=sqHtml+`<div class="center"><div class="dice">${"⚀⚁⚂⚃⚄⚅"[state.dice[0]-1]}${"⚀⚁⚂⚃⚄⚅"[state.dice[1]-1]}</div>
+  <div>${humanTurn?actions:actions}</div></div>`;
+ const rb=$("rollBtn");if(rb)rb.onclick=animateRoll;
+ const fb=$("fineBtn");if(fb)fb.onclick=payFine;
+ const bb=$("buyBtn");if(bb)bb.onclick=buyProperty;
+ const db=$("declineBtn");if(db)db.onclick=declineBuy;
+ const ub=$("upBtn");if(ub)ub.onclick=upgradeProperty;
+ const nb=$("noUpBtn");if(nb)nb.onclick=declineUpgrade;
+ const eb=$("endBtn");if(eb)eb.onclick=endTurn;
+ renderLog();}
+function animateRoll(){const btn=$("rollBtn");if(btn)btn.disabled=true;let n=0;
+ const iv=setInterval(()=>{state.dice=[1+Math.floor(Math.random()*6),1+Math.floor(Math.random()*6)];
+  const el=document.querySelector(".dice");if(el)el.textContent="⚀⚁⚂⚃⚄⚅"[state.dice[0]-1]+"⚀⚁⚂⚃⚄⚅"[state.dice[1]-1];
+  beep(300+n*40);if(++n>=8){clearInterval(iv);rollDice();}},70);}
+// setup UI
+function renderSlots(){$("slots").innerHTML=[0,1,2,3].map(i=>`<div class="slot">
+ <span class="dot" style="background:${COLORS[i]}"></span>
+ <input id="name${i}" value="${["阿明","小華","阿珍","大雄"][i]}" maxlength="8" aria-label="玩家${i+1}名稱">
+ <select id="type${i}" aria-label="玩家${i+1}類型">
+  <option value="human" ${i<2?"selected":""}>👤 真人</option>
+  <option value="ai" ${i===2?"selected":""}>🤖 AI</option>
+  <option value="off" ${i===3?"selected":""}>🚫 不參加</option></select></div>`).join("");}
+function showRules(){$("modalBox").innerHTML=`<h2>📜 遊戲規則</h2>
+ <ul><li><strong>玩家：</strong>2–4 人同機輪流，可混搭 AI。每人起始資金 $${START_MONEY.toLocaleString()}。</li>
+ <li><strong>移動：</strong>擲兩顆骰子前進；擲出雙數可再擲一次。經過起點領薪水 $${SALARY.toLocaleString()}。</li>
+ <li><strong>買地：</strong>停在無主城市可購買；停在別人城市付租金（地價 10%）。集滿同色地產組，空地租金加倍。</li>
+ <li><strong>升級：</strong>停在自己城市可花地價一半升級（最高 3 級），租金倍率 1→2→4→7 倍。</li>
+ <li><strong>特殊格：</strong>機會／命運卡、所得稅 $${1000}、財產稅 $${1500}、免費停車領 $500、入獄格送進監獄。</li>
+ <li><strong>監獄：</strong>服刑 1 回合：擲出雙數出獄移動，或付保釋金 $${JAIL_FINE} 後正常擲骰。</li>
+ <li><strong>破產：</strong>現金變負數即破產出局，地產釋出。</li>
+ <li><strong>勝利：</strong>最後存活者獲勝；或回合上限到時，淨資產（現金＋地產價值）最高者獲勝。</li></ul>
+ <button class="btn" id="closeModal">知道了</button>`;
+ $("modal").classList.add("open");$("closeModal").onclick=()=>$("modal").classList.remove("open");}
+$("rulesBtn").onclick=showRules;$("rulesBtn2").onclick=showRules;
+$("modal").addEventListener("click",e=>{if(e.target.id==="modal")$("modal").classList.remove("open");});
+$("muteBtn").onclick=()=>{state.muted=!state.muted;$("muteBtn").textContent=state.muted?"🔇 音效關":"🔊 音效開";
+ $("muteBtn").setAttribute("aria-pressed",String(state.muted));};
+$("startBtn").onclick=()=>{const configs=[];
+ for(let i=0;i<4;i++){const t=$("type"+i).value;if(t==="off")continue;
+  configs.push({name:$("name"+i).value.trim()||("玩家"+(i+1)),color:COLORS[i],isAI:t==="ai"});}
+ if(configs.length<2){alert("至少需要 2 位玩家！");return;}
+ state.aiAuto=true;setupGame(configs,{maxRounds:+$("roundsSel").value});};
+$("restartBtn").onclick=()=>{state.phase="setup";state.aiAuto=false;$("gameArea").hidden=true;$("setupCard").hidden=false;renderBest();};
+renderSlots();renderBest();
+window.__app={state,BOARD,CHANCE,FATE,setupGame,rollDice,buyProperty,declineBuy,upgradeProperty,declineUpgrade,
+ endTurn,payFine,aiTakeTurn,rentFor,baseRent,netWorth,ownsGroup,upgradeCost,drawCard,movePlayer,resolveSquare,
+ START_MONEY,SALARY,MAX_LEVEL};
+</script></body></html>
